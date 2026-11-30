@@ -8,7 +8,7 @@ const storageKey = 'courtline-v1';
 const uid = () => crypto.randomUUID();
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const currentPage = () => ['board', 'roster', 'rotation', 'stats'].find(name => location.hash === '#' + name) || 'board';
+const currentPage = () => ['board', 'roster', 'rotation', 'stats', 'practice'].find(name => location.hash === '#' + name) || 'board';
 const point = (x, y) => ({ x, y });
 
 function defaultOpening(roster) {
@@ -445,7 +445,7 @@ async function showShareDialog() {
 }
 
 function confirmAction(title, onConfirm) {
-  openDialog(title, '', 'Устгах', () => { onConfirm(); });
+  openDialog(title, '', 'Устгах', onConfirm);
   dialog.querySelector('[type="submit"]').classList.add('delete-button');
 }
 
@@ -738,6 +738,7 @@ function renderPage() {
   if (page === 'roster') renderRoster();
   if (page === 'rotation') renderRotation();
   if (page === 'stats') CourtlineStats.render(main, state.roster, escape, openingEditor);
+  if (page === 'practice') CourtlinePractice.render(main, { openDialog, confirmAction, escape, uid });
 }
 
 main.addEventListener('click', event => {

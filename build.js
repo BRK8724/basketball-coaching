@@ -4,7 +4,7 @@ const output = new URL('./dist/', import.meta.url);
 const files = [
   'index.html', 'style.css', 'app.js', 'court.js', 'rotation.js',
   'stats.js', 'stats-data.js', 'play-share.js', 'play-viewer.html',
-  'viewer.css', 'viewer.js',
+  'viewer.css', 'viewer.js', 'practice.js',
 ];
 
 await rm(output, { recursive: true, force: true });

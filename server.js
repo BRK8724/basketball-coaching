@@ -6,7 +6,7 @@ const files = new Map([
   ['/style.css', ['style.css', 'text/css']],
   ['/play-viewer.html', ['play-viewer.html', 'text/html']],
   ['/viewer.css', ['viewer.css', 'text/css']],
-  ...['app', 'court', 'rotation', 'play-share', 'viewer', 'stats-data', 'stats'].map(name => [`/${name}.js`, [`${name}.js`, 'text/javascript']]),
+  ...['app', 'court', 'rotation', 'play-share', 'viewer', 'stats-data', 'stats', 'practice'].map(name => [`/${name}.js`, [`${name}.js`, 'text/javascript']]),
 ]);
 
 const port = Number(process.env.PORT || 4173);
