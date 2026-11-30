@@ -159,8 +159,17 @@ globalThis.CourtlinePractice = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
+  function attendanceRecords(entry) {
+    return new Map((entry.attendance ?? []).map(record => [record.id, record]));
+  }
+
+  function attendanceCounts(records, size) {
+    const { present = [], absent = [] } = Object.groupBy(records.values(), record => record.status);
+    return { present: present.length, absent: absent.length, pending: size - present.length - absent.length };
+  }
+
   function render(root, options) {
-    const { openDialog, confirmAction, escape, uid } = options;
+    const { roster, openDialog, confirmAction, escape, uid } = options;
     const currentDate = today();
     const currentWeek = weekOf(currentDate);
     activeWeek ??= currentWeek;
@@ -186,20 +195,29 @@ globalThis.CourtlinePractice = (() => {
         ${groups.length ? `<div class="practice-days">${groups.map(([date, practices]) => `
           <section class="practice-day">
             <h2>${dayLabel(date)}</h2>
-            <ul>${practices.map(entry => `<li>
+            <ul>${practices.map(entry => {
+              const records = attendanceRecords(entry);
+              const participants = new Set([...roster.map(player => player.id), ...records.keys()]);
+              const counts = attendanceCounts(records, participants.size);
+              return `<li>
               <time datetime="${entry.date}T${entry.time}">${entry.time}</time>
-              <p class="practice-plan">${escape(entry.plan)}</p>
+              <div class="practice-content">
+                <p class="practice-plan">${escape(entry.plan)}</p>
+                ${records.size ? `<p class="practice-attendance-summary">Ирсэн ${counts.present} · Ирээгүй ${counts.absent}${counts.pending ? ` · Тэмдэглээгүй ${counts.pending}` : ''}</p>` : ''}
+              </div>
               <div class="practice-actions">
+                <button type="button" class="secondary" data-practice-attendance="${escape(entry.id)}" aria-label="${dayLabel(date)} ${entry.time} ирц">Ирц</button>
                 <button type="button" class="quiet" data-practice-edit="${escape(entry.id)}" aria-label="${dayLabel(date)} ${entry.time} бэлтгэл засах">Засах</button>
                 <button type="button" class="quiet danger" data-practice-delete="${escape(entry.id)}" aria-label="${dayLabel(date)} ${entry.time} бэлтгэл устгах">Устгах</button>
               </div>
-            </li>`).join('')}</ul>
+            </li>`;
+            }).join('')}</ul>
           </section>`).join('')}</div>` : '<p class="practice-empty">Энэ долоо хоногт бэлтгэл бүртгээгүй.</p>'}
       </div>`;
 
     function refresh(selector) {
       render(root, options);
-      root.querySelector(selector)?.focus({ preventScroll: true });
+      queueMicrotask(() => root.querySelector(selector)?.focus({ preventScroll: true }));
     }
 
     function edit(entry) {
@@ -220,11 +238,79 @@ globalThis.CourtlinePractice = (() => {
           const next = { id: entry?.id ?? uid(), date, time, plan };
           const entries = getEntries();
           if (entry && !entries.some(item => item.id === entry.id)) return 'Энэ бэлтгэл устсан байна.';
-          const updated = entry ? entries.map(item => item.id === entry.id ? next : item) : [...entries, next];
+          const updated = entry ? entries.map(item => item.id === entry.id ? { ...item, ...next } : item) : [...entries, next];
           if (!setEntries(updated)) return 'Хадгалж чадсангүй.';
           activeWeek = weekOf(date);
           refresh('[data-practice-add]');
         });
+    }
+
+    function editAttendance(entry) {
+      const draft = attendanceRecords(entry);
+      const snapshots = new Map(roster.map(({ id, number, name }) => [id, { id, number, name }]));
+      for (const { id, number, name } of draft.values()) snapshots.set(id, { id, number, name });
+      const people = [...snapshots.values()].sort((a, b) => a.number - b.number);
+      const touched = new Set();
+      const target = `[data-practice-attendance="${CSS.escape(entry.id)}"]`;
+      const form = openDialog('Бэлтгэлийн ирц', `
+        <p class="attendance-date">${dayLabel(entry.date)} · ${entry.time}</p>
+        <div class="attendance-totals" aria-live="polite">
+          <span>Ирсэн <strong data-attendance-count="present"></strong></span>
+          <span>Ирээгүй <strong data-attendance-count="absent"></strong></span>
+          <span>Тэмдэглээгүй <strong data-attendance-count="pending"></strong></span>
+        </div>
+        ${people.length ? `<button type="button" class="quiet attendance-all" data-attendance-all>Бүгд ирсэн</button>
+          <ul class="attendance-list" aria-label="Тоглогчид">
+            ${people.map((player, index) => `<li>
+              <span class="attendance-player"><span class="jersey">${escape(player.number)}</span> ${escape(player.name)}</span>
+              <div class="attendance-choice" role="group" aria-label="#${escape(player.number)} ${escape(player.name)}">
+                <button type="button" data-attendance-index="${index}" data-attendance-status="present" aria-pressed="false">Ирсэн</button>
+                <button type="button" data-attendance-index="${index}" data-attendance-status="absent" aria-pressed="false">Ирээгүй</button>
+              </div>
+            </li>`).join('')}
+          </ul>` : '<p class="attendance-date"><a href="#roster" data-close>Бүрэлдэхүүн</a> дээр тоглогч нэмнэ үү.</p>'}`,
+      'Хадгалах', () => {
+        const entries = getEntries();
+        const latest = entries.find(item => item.id === entry.id);
+        if (!latest) return 'Энэ бэлтгэл устсан байна.';
+        const merged = attendanceRecords(latest);
+        for (const id of touched) {
+          if (draft.has(id)) merged.set(id, draft.get(id));
+          else merged.delete(id);
+        }
+        const updated = entries.map(item => item.id === entry.id ? { ...item, attendance: [...merged.values()] } : item);
+        if (!setEntries(updated)) return 'Хадгалж чадсангүй.';
+        refresh(target);
+      });
+
+      const totals = form.querySelectorAll('[data-attendance-count]');
+      const buttons = form.querySelectorAll('[data-attendance-status]');
+      function updateAttendance() {
+        const counts = attendanceCounts(draft, people.length);
+        totals.forEach(total => { total.textContent = counts[total.dataset.attendanceCount]; });
+        buttons.forEach(button => {
+          const player = people[Number(button.dataset.attendanceIndex)];
+          button.setAttribute('aria-pressed', draft.get(player.id)?.status === button.dataset.attendanceStatus);
+        });
+      }
+      form.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const { attendanceStatus, attendanceIndex, attendanceAll } = button.dataset;
+        if (attendanceAll !== undefined) {
+          for (const player of people) {
+            draft.set(player.id, { ...player, status: 'present' });
+            touched.add(player.id);
+          }
+        } else if (attendanceStatus) {
+          const player = people[Number(attendanceIndex)];
+          if (draft.get(player.id)?.status === attendanceStatus) draft.delete(player.id);
+          else draft.set(player.id, { ...player, status: attendanceStatus });
+          touched.add(player.id);
+        } else return;
+        updateAttendance();
+      });
+      updateAttendance();
     }
 
     root.querySelectorAll('[data-week-step]').forEach(button => {
@@ -243,6 +329,13 @@ globalThis.CourtlinePractice = (() => {
       button.onclick = () => {
         const entry = getEntries().find(item => item.id === button.dataset.practiceEdit);
         if (entry) edit(entry);
+        else refresh('[data-practice-add]');
+      };
+    });
+    root.querySelectorAll('[data-practice-attendance]').forEach(button => {
+      button.onclick = () => {
+        const entry = getEntries().find(item => item.id === button.dataset.practiceAttendance);
+        if (entry) editAttendance(entry);
         else refresh('[data-practice-add]');
       };
     });

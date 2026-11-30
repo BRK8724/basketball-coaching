@@ -402,6 +402,7 @@ function openDialog(title, fields, submitLabel, onSubmit) {
     if (!error) dialog.close();
   };
   dialog.showModal();
+  return dialog.querySelector('form');
 }
 
 async function showShareDialog() {
@@ -738,7 +739,7 @@ function renderPage() {
   if (page === 'roster') renderRoster();
   if (page === 'rotation') renderRotation();
   if (page === 'stats') CourtlineStats.render(main, state.roster, escape, openingEditor);
-  if (page === 'practice') CourtlinePractice.render(main, { openDialog, confirmAction, escape, uid });
+  if (page === 'practice') CourtlinePractice.render(main, { roster: state.roster, openDialog, confirmAction, escape, uid });
 }
 
 main.addEventListener('click', event => {
