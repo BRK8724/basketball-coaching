@@ -1,7 +1,11 @@
 globalThis.CourtlineCourt = (() => {
   const width = 750;
   const height = 460;
-  const colors = { ink: '#69462e', offense: '#22313a', defense: '#994638', run: '#24343d', pass: '#9b402c', screen: '#24343d' };
+  const colors = { ink: '#8297b7', offense: '#1557ce', defense: '#b61e32', run: '#152540', pass: '#1759c6', screen: '#152540' };
+  const allOpponents = 31;
+  const opponentBit = number => 1 << (number - 1);
+  const opponentMask = frame => frame.opponentMask ?? (frame.defense ? allOpponents : 0);
+  const isVisible = (frame, player) => !player.team || Boolean(opponentMask(frame) & opponentBit(player.number));
 
   function freshFrame(mode = 'half') {
     const offense = [[.5, .83], [.79, .59], [.20, .59], [.27, .31], [.62, .30]];
@@ -21,9 +25,46 @@ globalThis.CourtlineCourt = (() => {
     };
   }
 
-  function nearPlayer(frame, point) {
-    return frame.players.toReversed().find(player => (!player.team || frame.defense)
-      && Math.hypot((player.x - point.x) * width, (player.y - point.y) * height) < 25);
+  function courtDistance(a, b) {
+    return Math.hypot((a.x - b.x) * width, (a.y - b.y) * height);
+  }
+
+  function markerRadius(viewWidth) {
+    return Math.max(18, 10 * width / viewWidth);
+  }
+
+  function nearPlayer(frame, point, radius = 25) {
+    let closest;
+    let distance = radius;
+    for (const player of frame.players.toReversed()) {
+      if (!isVisible(frame, player) || player.x < 0 || player.x > 1 || player.y < 0 || player.y > 1) continue;
+      const candidate = courtDistance(player, point);
+      if (candidate < distance) {
+        closest = player;
+        distance = candidate;
+      }
+    }
+    return closest;
+  }
+
+  function trimEndpoint(points, player, padding) {
+    if (!player) return points;
+    const nextIndex = points.findIndex((point, index) => index > 0 && courtDistance(point, player) > padding);
+    if (nextIndex < 0) return points;
+    const next = points[nextIndex];
+    const offset = padding / courtDistance(next, player);
+    return [{ x: player.x + (next.x - player.x) * offset, y: player.y + (next.y - player.y) * offset },
+      ...points.slice(nextIndex)];
+  }
+
+  function snapMark(frame, mark, viewWidth) {
+    const padding = markerRadius(viewWidth) + 6;
+    const hit = padding + 7;
+    const start = nearPlayer(frame, mark.points[0], hit);
+    const end = mark.kind === 'pass' ? nearPlayer(frame, mark.points.at(-1), hit) : null;
+    let points = trimEndpoint(mark.points, start, padding);
+    if (end && end !== start) points = trimEndpoint(points.toReversed(), end, padding).toReversed();
+    return { ...mark, points };
   }
 
   function distanceToSegment(point, a, b) {
@@ -35,9 +76,9 @@ globalThis.CourtlineCourt = (() => {
     return Math.hypot(px - x * t, py - y * t);
   }
 
-  function nearMark(frame, point) {
+  function nearMark(frame, point, radius = 16) {
     return frame.marks.findLastIndex(mark => mark.points.slice(1)
-      .some((end, index) => distanceToSegment(point, mark.points[index], end) < 16));
+      .some((end, index) => distanceToSegment(point, mark.points[index], end) < radius));
   }
 
   function line(ctx, points) {
@@ -61,7 +102,7 @@ globalThis.CourtlineCourt = (() => {
     const arcHalf = w * .367;
     const circleHalf = w * .106;
 
-    ctx.fillStyle = '#bb7950';
+    ctx.fillStyle = '#ddeaff';
     ctx.fillRect(center - keyHalf, 0, keyHalf * 2, foul);
     ctx.strokeRect(center - keyHalf, 0, keyHalf * 2, foul);
     arc(ctx, center, foul, keyHalf, h * .143, 0, Math.PI);
@@ -88,23 +129,10 @@ globalThis.CourtlineCourt = (() => {
     canvas.height = height * 2;
     const ctx = canvas.getContext('2d');
     ctx.scale(2, 2);
-    ctx.fillStyle = '#dda773';
+    ctx.fillStyle = '#f6f9ff';
     ctx.fillRect(0, 0, width, height);
-    const plankColors = ['#dfaa77', '#e1ad79', '#dba573', '#d9a372', '#e0aa76'];
-    for (let y = 0; y < height; y += 15) {
-      const row = y / 15;
-      for (let x = -(row * 57 % 163); x < width; x += 163) {
-        ctx.fillStyle = plankColors[((row * 7 + Math.floor((x + 163) / 163) * 13) % plankColors.length)];
-        ctx.fillRect(x, y, 163, 15);
-        ctx.fillStyle = '#77513217';
-        ctx.fillRect(x, y, 163, .55);
-        ctx.fillRect(x, y, .6, 15);
-        ctx.fillStyle = '#fff1d126';
-        ctx.fillRect(x + 14, y + 5 + row % 6, 88 + row % 35, .5);
-      }
-    }
     ctx.strokeStyle = colors.ink;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 2.2;
     ctx.strokeRect(15, 15, width - 30, height - 30);
     if (mode === 'half') {
       ctx.translate(15, 15);
@@ -131,7 +159,7 @@ globalThis.CourtlineCourt = (() => {
     if (!from) return;
     const angle = Math.atan2(end[1] - from[1], end[0] - from[0]);
     ctx.strokeStyle = colors[mark.kind];
-    ctx.lineWidth = 3.4;
+    ctx.lineWidth = 4.5;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.setLineDash(mark.kind === 'pass' ? [8, 7] : []);
@@ -145,7 +173,7 @@ globalThis.CourtlineCourt = (() => {
     }
   }
 
-  function paintCourt(canvas, mode, frame, draft) {
+  function paintCourt(canvas, mode, frame, draft, pending) {
     const ratio = devicePixelRatio || 1;
     const size = canvas.getBoundingClientRect();
     const pixelWidth = Math.round(size.width * ratio);
@@ -160,25 +188,43 @@ globalThis.CourtlineCourt = (() => {
     ctx.drawImage(background(mode), 0, 0, width, height);
     frame.marks.forEach(mark => paintMark(ctx, mark));
     if (draft?.kind) paintMark(ctx, draft);
-    const visible = frame.players.filter(player => !player.team || frame.defense);
+    const radius = markerRadius(size.width);
+    const visible = frame.players.filter(player => isVisible(frame, player));
     for (const player of visible) {
       const point = draft?.playerId === player.id ? draft.point : player;
       const x = point.x * width;
       const y = point.y * height;
+      if (pending?.playerId === player.id && !draft) {
+        ctx.beginPath();
+        ctx.arc(x, y, radius + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = colors.offense;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
       ctx.beginPath();
-      ctx.arc(x, y, 17, 0, Math.PI * 2);
-      ctx.fillStyle = player.team ? '#f4bf9e' : colors.offense;
-      ctx.strokeStyle = player.team ? colors.defense : '#fff1dc';
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = player.team ? colors.defense : colors.offense;
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = player.team ? '#713229' : '#fff7ec';
-      ctx.font = '700 16px system-ui';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `750 ${Math.round(radius * .91)}px system-ui`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(player.team ? '×' : player.number, x, y + (player.team ? 0 : 1));
+      ctx.fillText(player.number, x, y + 1);
+    }
+    if (pending?.point && !draft) {
+      ctx.beginPath();
+      ctx.arc(pending.point.x * width, pending.point.y * height, radius + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = colors.offense;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
   }
 
-  return { freshFrame, nearMark, nearPlayer, paintCourt, toCourtPoint };
+  return { allOpponents, freshFrame, markerRadius, nearMark, nearPlayer, opponentBit,
+    opponentMask, paintCourt, snapMark, toCourtPoint };
 })();

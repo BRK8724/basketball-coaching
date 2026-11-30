@@ -39,7 +39,7 @@
       index = 0;
       document.querySelector('#viewer-title').textContent = play.name;
       document.querySelector('#viewer-category').textContent = CourtlinePlayShare.categoryLabel(play.category);
-      document.title = `${play.name} · Courtline`;
+      document.title = `${play.name} · Expanse`;
       status.hidden = true;
       viewer.hidden = false;
       showFrame();

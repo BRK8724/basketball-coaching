@@ -1,4 +1,5 @@
-const { freshFrame, nearMark, nearPlayer, paintCourt, toCourtPoint } = CourtlineCourt;
+const { allOpponents, freshFrame, markerRadius, nearMark, nearPlayer, opponentBit, opponentMask,
+  paintCourt, snapMark, toCourtPoint } = CourtlineCourt;
 const { league, makeLeagueRotation, openingLineupsValid, positions, totalMinutes } = CourtlineRotation;
 const { categories, categoryLabel, makeLink } = CourtlinePlayShare;
 
@@ -78,6 +79,8 @@ let state = loadState();
 let frameIndex = 0;
 let tool = 'move';
 let history = [];
+let future = [];
+let pending;
 let draft;
 let pointerId;
 let resizeObserver;
@@ -102,16 +105,21 @@ const play = () => state.plays.find(item => item.id === state.activePlay) || sta
 const frame = () => play().frames[frameIndex];
 const repaint = () => {
   const canvas = document.querySelector('#court');
-  if (canvas) paintCourt(canvas, play().mode, frame(), draft);
+  if (canvas) paintCourt(canvas, play().mode, frame(), draft?.moved ? draft : null, pending);
 };
 
 const toolHints = {
-  move: 'Тоглогчийн дугаарыг чирж байрлалыг нь өөрчил.',
-  run: 'Гүйлтийн чиглэлийг талбай дээр чирж зур.',
-  pass: 'Бөмбөг дамжуулах замыг тасархай шугамаар зур.',
-  screen: 'Заслон тавих чиглэлийг талбай дээр чирж зур.',
-  erase: 'Арилгах шугаман дээр дар.',
+  move: 'Тоглогчийг чирэх эсвэл дараад очих газрыг товш.',
+  run: 'Чирэх эсвэл эхлэл, төгсгөлийг товш.',
+  pass: 'Чирэх эсвэл хоёр тоглогчийг товш.',
+  screen: 'Чирэх эсвэл эхлэл, заслон тавих газрыг товш.',
+  erase: 'Арилгах шугамаа товш.',
 };
+
+function clearHistory() {
+  history = [];
+  future = [];
+}
 
 function updateBoard() {
   const active = play();
@@ -121,21 +129,34 @@ function updateBoard() {
   const category = document.querySelector('#play-category');
   category.value = Object.hasOwn(categories, active.category) ? active.category : 'uncategorized';
   updatePlayLibrary();
-  document.querySelector('#steps').innerHTML = active.frames.map((_, index) => `
-    <div class="step-wrap"><button class="step" data-step="${index}" aria-pressed="${index === frameIndex}">
-    <span>${String(index + 1).padStart(2, '0')}</span> ${index + 1}-р үе шат</button>
-    ${active.frames.length > 1 ? `<button class="step-remove" aria-label="${index + 1}-р үе шат устгах" data-remove-step="${index}">×</button>` : ''}</div>`).join('');
+  const steps = document.querySelector('#steps');
+  const scroll = steps.scrollLeft;
+  steps.innerHTML = active.frames.map((_, index) => `
+    <div class="step-wrap"><button class="step" data-step="${index}" aria-pressed="${index === frameIndex}" aria-label="${index + 1}-р үе шат">${index + 1}</button>
+    ${active.frames.length > 1 && index === frameIndex ? `<button class="step-remove" aria-label="${index + 1}-р үе шат устгах" data-remove-step="${index}">×</button>` : ''}</div>`).join('');
+  steps.scrollLeft = scroll;
+  const activeStep = steps.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+  const strip = steps.getBoundingClientRect();
+  if (activeStep.right > strip.right) steps.scrollLeft += activeStep.right - strip.right;
+  if (activeStep.left < strip.left) steps.scrollLeft -= strip.left - activeStep.left;
   document.querySelectorAll('[data-mode]').forEach(button => button.setAttribute('aria-pressed', button.dataset.mode === active.mode));
   document.querySelectorAll('[data-tool]').forEach(button => button.setAttribute('aria-pressed', button.dataset.tool === tool));
-  document.querySelector('[data-action="defense"]').setAttribute('aria-pressed', frame().defense);
+  const mask = opponentMask(frame());
+  document.querySelectorAll('[data-opponent]').forEach(button =>
+    button.setAttribute('aria-pressed', Boolean(mask & opponentBit(Number(button.dataset.opponent)))));
+  document.querySelector('[data-action="opponents-all"]').setAttribute('aria-pressed', mask === allOpponents);
   document.querySelector('[data-action="undo"]').disabled = !history.length;
-  document.querySelector('[data-action="clear"]').disabled = !frame().marks.length;
+  document.querySelector('[data-action="redo"]').disabled = !future.length;
+  document.querySelector('[data-action="cancel-drawing"]').hidden = !pending;
+  document.querySelector('[data-action="clear"]').hidden = Boolean(pending) || !frame().marks.length;
   const sequence = document.querySelector('[data-action="play-sequence"]');
   sequence.disabled = active.frames.length < 2;
-  sequence.textContent = playback ? 'Ⅱ Түр зогсоох' : '▷ Дарааллаар үзэх';
+  sequence.textContent = playback ? 'Ⅱ Зогсоох' : '▷ Үзэх';
   const canvas = document.querySelector('#court');
   canvas.dataset.tool = tool;
-  document.querySelector('#court-hint').textContent = toolHints[tool];
+  document.querySelector('#court-hint').textContent = pending
+    ? pending.playerId ? 'Очих газрыг товш.' : 'Төгсгөлийг товш.'
+    : toolHints[tool];
   repaint();
 }
 
@@ -162,6 +183,8 @@ function categoryOptions() {
 
 function renderBoard() {
   main.append(document.querySelector('#board-template').content.cloneNode(true));
+  document.querySelector('#opponent-numbers').innerHTML = [1, 2, 3, 4, 5].map(number =>
+    `<button type="button" class="opponent-number" data-opponent="${number}" aria-label="Эсрэг багийн ${number}-р тоглогч" aria-pressed="false">${number}</button>`).join('');
   const category = document.querySelector('#play-category');
   const filter = document.querySelector('#library-category');
   const search = document.querySelector('#play-search');
@@ -206,7 +229,7 @@ function stopPlayback() {
 function beginPlayback() {
   if (playback) return stopPlayback();
   frameIndex = 0;
-  history = [];
+  clearHistory();
   playback = setInterval(() => {
     if (frameIndex === play().frames.length - 1) stopPlayback();
     else frameIndex++;
@@ -217,11 +240,17 @@ function beginPlayback() {
 function rememberFrame() {
   history.push(structuredClone(frame()));
   if (history.length > 50) history.shift();
+  future = [];
 }
 
 function resetDrawing() {
   draft = undefined;
   pointerId = undefined;
+  pending = undefined;
+}
+
+function nearest(canvas, position) {
+  return nearPlayer(frame(), position, markerRadius(canvas.getBoundingClientRect().width) + 12);
 }
 
 function startDrawing(event) {
@@ -233,7 +262,8 @@ function startDrawing(event) {
   const canvas = event.currentTarget;
   const start = toCourtPoint(canvas, event);
   if (tool === 'erase') {
-    const index = nearMark(frame(), start);
+    const radius = Math.max(16, markerRadius(canvas.getBoundingClientRect().width));
+    const index = nearMark(frame(), start, radius);
     if (index < 0) return;
     rememberFrame();
     frame().marks.splice(index, 1);
@@ -241,73 +271,123 @@ function startDrawing(event) {
     updateBoard();
     return;
   }
-  if (tool === 'move') {
-    const player = nearPlayer(frame(), start);
-    if (!player) return;
-    draft = { playerId: player.id, origin: point(player.x, player.y), start, point: point(player.x, player.y) };
-  } else {
-    draft = { kind: tool, points: [start] };
-  }
+  const player = tool === 'move' ? nearest(canvas, start) : null;
+  if (tool === 'move' && !player && !pending?.playerId) return;
+  draft = { start, clientX: event.clientX, clientY: event.clientY, moved: false };
+  if (player) Object.assign(draft, { playerId: player.id, origin: point(player.x, player.y), point: point(player.x, player.y) });
+  if (tool !== 'move') Object.assign(draft, { kind: tool, points: [start] });
   pointerId = event.pointerId;
   canvas.setPointerCapture(pointerId);
 }
 
-function moveDrawing(event) {
+function moveDrawing(event, preview = true) {
   if (!draft || event.pointerId !== pointerId) return;
+  if (!draft.moved && Math.hypot(event.clientX - draft.clientX, event.clientY - draft.clientY) < 5) return;
+  draft.moved = true;
   const next = toCourtPoint(event.currentTarget, event);
   if (draft.playerId) {
     draft.point = point(
       Math.max(.025, Math.min(.975, draft.origin.x + next.x - draft.start.x)),
       Math.max(.045, Math.min(.955, draft.origin.y + next.y - draft.start.y)),
     );
-  } else {
+  } else if (draft.points) {
     const last = draft.points.at(-1);
-    if (Math.hypot(last.x - next.x, last.y - next.y) > .006) draft.points.push(next);
+    if (Math.hypot(last.x - next.x, last.y - next.y) > .004) draft.points.push(next);
   }
-  repaint();
+  if (preview) repaint();
+}
+
+function placePlayer(id, destination) {
+  const player = frame().players.find(player => player.id === id);
+  if (!player || Math.hypot(player.x - destination.x, player.y - destination.y) < .002) return;
+  rememberFrame();
+  Object.assign(player, destination);
+  save();
+}
+
+function addMark(canvas, kind, points) {
+  const length = points.slice(1).reduce((total, next, index) =>
+    total + Math.hypot(next.x - points[index].x, next.y - points[index].y), 0);
+  if (length < .018) return false;
+  const mark = snapMark(frame(), { kind, points }, canvas.getBoundingClientRect().width);
+  rememberFrame();
+  frame().marks.push(mark);
+  save();
+  return true;
 }
 
 function finishDrawing(event) {
   if (!draft || event.pointerId !== pointerId) return;
-  moveDrawing(event);
-  if (draft.playerId && Math.hypot(draft.point.x - draft.origin.x, draft.point.y - draft.origin.y) > .002) {
-    rememberFrame();
-    Object.assign(frame().players.find(player => player.id === draft.playerId), draft.point);
-    save();
-  } else if (draft.points?.length > 1) {
-    const length = draft.points.slice(1).reduce((total, next, index) =>
-      total + Math.hypot(next.x - draft.points[index].x, next.y - draft.points[index].y), 0);
-    if (length > .025) {
-      rememberFrame();
-      frame().marks.push(draft);
-      save();
+  const canvas = event.currentTarget;
+  const end = toCourtPoint(canvas, event);
+  moveDrawing(event, false);
+  if (draft.moved) {
+    if (draft.playerId) placePlayer(draft.playerId, draft.point);
+    else if (draft.kind) addMark(canvas, draft.kind, draft.points);
+    pending = undefined;
+  } else if (tool === 'move') {
+    if (draft.playerId) pending = pending?.playerId === draft.playerId ? undefined : { playerId: draft.playerId };
+    else if (pending?.playerId) {
+      placePlayer(pending.playerId, end);
+      pending = undefined;
     }
+  } else if (pending?.point) {
+    if (addMark(canvas, tool, [pending.point, end])) pending = undefined;
+  } else {
+    const player = nearest(canvas, end);
+    pending = { point: player ? point(player.x, player.y) : end };
   }
-  resetDrawing();
+  draft = undefined;
+  pointerId = undefined;
   updateBoard();
 }
 
 function cancelDrawing(event) {
   if (event.pointerId !== pointerId) return;
   resetDrawing();
-  repaint();
+  updateBoard();
+}
+
+function changeOpponentMask(mask) {
+  const before = opponentMask(frame());
+  const added = mask & ~before;
+  const defaults = freshFrame(play().mode);
+  rememberFrame();
+  for (const player of frame().players) {
+    if (!player.team || !(added & opponentBit(player.number))) continue;
+    if (player.x < .02 || player.x > .98 || player.y < .03 || player.y > .97) {
+      const origin = defaults.players.find(item => item.id === player.id);
+      Object.assign(player, point(origin.x, origin.y));
+    }
+  }
+  frame().opponentMask = mask;
 }
 
 function choosePlay(id) {
   stopPlayback();
   state.activePlay = id;
   frameIndex = 0;
-  history = [];
+  clearHistory();
   resetDrawing();
 }
 
 function editBoard(target) {
-  const { action, mode, play: playId, step, removeStep, tool: newTool } = target.dataset;
+  const { action, mode, play: playId, step, removeStep, opponent, tool: newTool } = target.dataset;
   if (action !== 'play-sequence') stopPlayback();
+  resetDrawing();
+  if (opponent !== undefined) {
+    const number = Number(opponent);
+    const mask = opponentMask(frame()) ^ opponentBit(number);
+    changeOpponentMask(mask);
+    if (mask & opponentBit(number)) {
+      tool = 'move';
+      pending = { playerId: `1-${number}` };
+    }
+  }
   if (playId) choosePlay(playId);
   if (step !== undefined) {
     frameIndex = Number(step);
-    history = [];
+    clearHistory();
   }
   if (newTool) tool = newTool;
   if (mode && mode !== play().mode) {
@@ -319,14 +399,14 @@ function editBoard(target) {
       stage.marks.forEach(mark => { mark.points = mark.points.map(transform); });
     }
     play().mode = mode;
-    history = [];
+    clearHistory();
   }
   if (removeStep !== undefined) {
     const index = Number(removeStep);
     confirmAction(`${index + 1}-р үе шатыг устгах уу?`, () => {
       play().frames.splice(index, 1);
       frameIndex = Math.max(0, Math.min(frameIndex - Number(index < frameIndex), play().frames.length - 1));
-      history = [];
+      clearHistory();
       save();
       updateBoard();
     });
@@ -366,26 +446,35 @@ function editBoard(target) {
     case 'add-step':
       play().frames.splice(frameIndex + 1, 0, { ...structuredClone(frame()), marks: [] });
       frameIndex++;
-      history = [];
+      clearHistory();
       break;
     case 'undo':
-      if (history.length) play().frames[frameIndex] = history.pop();
+      if (history.length) {
+        future.push(structuredClone(frame()));
+        play().frames[frameIndex] = history.pop();
+      }
+      break;
+    case 'redo':
+      if (future.length) {
+        history.push(structuredClone(frame()));
+        play().frames[frameIndex] = future.pop();
+      }
       break;
     case 'clear':
       rememberFrame();
       frame().marks = [];
       break;
-    case 'defense':
-      rememberFrame();
-      frame().defense = !frame().defense;
+    case 'opponents-all':
+      changeOpponentMask(opponentMask(frame()) === allOpponents ? 0 : allOpponents);
       break;
     case 'play-sequence':
       beginPlayback();
       break;
   }
-  if ((action && action !== 'play-sequence') || mode || playId) save();
+  if ((action && !['play-sequence', 'cancel-drawing'].includes(action)) || mode || playId || opponent !== undefined) save();
   updateBoard();
   if (action === 'new-play') document.querySelector('#play-name').focus();
+  if (step !== undefined || action === 'add-step') document.querySelector(`[data-step="${frameIndex}"]`).focus({ preventScroll: true });
 }
 
 function openDialog(title, fields, submitLabel, onSubmit) {
@@ -759,6 +848,19 @@ main.addEventListener('click', event => {
     main.querySelector('[data-action="reset-opening"]').focus({ preventScroll: true });
   }
   if (action === 'export-rotation') exportRotation();
+});
+
+main.addEventListener('keydown', event => {
+  if (currentPage() !== 'board' || event.target.closest('input, textarea, select, [contenteditable]')) return;
+  const key = event.key.toLowerCase();
+  const modified = event.metaKey || event.ctrlKey;
+  const action = key === 'escape' ? 'cancel-drawing'
+    : modified && (key === 'y' || (key === 'z' && event.shiftKey)) ? 'redo'
+    : modified && key === 'z' ? 'undo' : '';
+  const button = action && main.querySelector(`[data-action="${action}"]`);
+  if (!button || button.disabled || button.hidden) return;
+  event.preventDefault();
+  editBoard(button);
 });
 
 main.addEventListener('change', event => {

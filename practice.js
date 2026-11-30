@@ -114,29 +114,29 @@ globalThis.CourtlinePractice = (() => {
       context.fillText(value, x, y);
     };
 
-    context.fillStyle = '#f6f4ef';
+    context.fillStyle = '#f2f5fa';
     context.fillRect(0, 0, width, height);
-    context.fillStyle = '#182226';
+    context.fillStyle = '#0b1220';
     context.fillRect(0, 0, width, 137);
-    text('Expanse', 34, 23, 19, '#f2a567', 700);
-    text('Бэлтгэлийн хуваарь', 34, 48, 37, '#fffefa', 750);
-    text(weekLabel(week), 35, 100, 20, '#f9e9d8', 500);
-    context.fillStyle = '#fbecde';
+    text('Expanse', 34, 23, 19, '#82b6ff', 700);
+    text('Бэлтгэлийн хуваарь', 34, 48, 37, '#ffffff', 750);
+    text(weekLabel(week), 35, 100, 20, '#bfdaff', 500);
+    context.fillStyle = '#e9f1ff';
     context.fillRect(32, 155, width - 64, 49);
-    text(reminder, 48, 166, 20, '#523021', 700);
+    text(reminder, 48, 166, 20, '#153f91', 700);
 
     let y = 219;
     for (const row of rows) {
       const boxHeight = 48 + row.practices.reduce((total, entry) => total + 34 + entry.lines.length * 31, 0);
-      context.fillStyle = '#fffefa';
+      context.fillStyle = '#ffffff';
       context.fillRect(32, y, width - 64, boxHeight);
-      text(dayLabel(row.date), 49, y + 12, 22, '#20292c', 750);
+      text(dayLabel(row.date), 49, y + 12, 22, '#121b2c', 750);
       let rowY = y + 48;
       for (const entry of row.practices) {
-        context.fillStyle = '#e5e1d9';
+        context.fillStyle = '#dbe3ef';
         context.fillRect(49, rowY, width - 98, 1);
-        text(entry.time, 49, rowY + 13, 22, '#523021', 750);
-        entry.lines.forEach((line, index) => text(line, 146, rowY + 13 + index * 31, 22, '#20292c'));
+        text(entry.time, 49, rowY + 13, 22, '#153f91', 750);
+        entry.lines.forEach((line, index) => text(line, 146, rowY + 13 + index * 31, 22, '#121b2c'));
         rowY += 34 + entry.lines.length * 31;
       }
       y += boxHeight + 13;

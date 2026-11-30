@@ -4,7 +4,7 @@ globalThis.CourtlinePlayShare = (() => {
     inbound: 'Бөмбөг оруулах', transition: 'Шилжилт',
   };
   const markTypes = ['run', 'pass', 'screen'];
-  const viewerUrl = 'https://courtline-play-viewer.vercel.app/';
+  const viewerUrl = 'https://courtline-coach.vercel.app/play-viewer.html';
 
   function categoryLabel(category) {
     return Object.hasOwn(categories, category) ? categories[category] : categories.uncategorized;
@@ -24,11 +24,11 @@ globalThis.CourtlinePlayShare = (() => {
   }
 
   function pack(play) {
-    return [1, (play.name || 'Нэргүй хувилбар').slice(0, 70),
+    return [2, (play.name || 'Нэргүй хувилбар').slice(0, 70),
       Object.hasOwn(categories, play.category) ? play.category : 'uncategorized',
       play.mode === 'full' ? 1 : 0,
       play.frames.map(frame => [
-        Number(frame.defense), frame.players.map(packPoint),
+        CourtlineCourt.opponentMask(frame), frame.players.map(packPoint),
         frame.marks.map(mark => [markTypes.indexOf(mark.kind), mark.points.map(packPoint)]),
       ])];
   }
@@ -36,19 +36,20 @@ globalThis.CourtlinePlayShare = (() => {
   function unpack(value) {
     if (!Array.isArray(value) || value.length !== 5) throw Error('Invalid play');
     const [version, name, category, mode, frames] = value;
-    if (version !== 1 || typeof name !== 'string' || name.length > 70 || !Object.hasOwn(categories, category)
+    if (![1, 2].includes(version) || typeof name !== 'string' || name.length > 70 || !Object.hasOwn(categories, category)
       || ![0, 1].includes(mode) || !Array.isArray(frames) || !frames.length) throw Error('Invalid play');
     const decodedFrames = frames.map(frame => {
       if (!Array.isArray(frame) || frame.length !== 3) throw Error('Invalid frame');
-      const [defense, players, marks] = frame;
-      if (![0, 1].includes(defense) || !Array.isArray(players) || players.length !== 10
+      const [opponents, players, marks] = frame;
+      const maxMask = version === 1 ? 1 : CourtlineCourt.allOpponents;
+      if (!Number.isInteger(opponents) || opponents < 0 || opponents > maxMask || !Array.isArray(players) || players.length !== 10
         || !players.every(isPoint) || !Array.isArray(marks)) throw Error('Invalid frame');
       return {
         players: players.map((position, index) => ({
           id: `${Math.floor(index / 5)}-${index % 5 + 1}`, number: index % 5 + 1,
           team: Math.floor(index / 5), ...unpackPoint(position),
         })),
-        defense: Boolean(defense),
+        opponentMask: version === 1 && opponents === 1 ? CourtlineCourt.allOpponents : opponents,
         marks: marks.map(mark => {
           if (!Array.isArray(mark) || mark.length !== 2) throw Error('Invalid mark');
           const [kind, points] = mark;

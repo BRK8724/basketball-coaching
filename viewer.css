@@ -1,16 +1,18 @@
-:root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f6f4ef; color: #20292c; }
+:root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f2f5fa; color: #121b2c; }
 * { box-sizing: border-box; }
 body { margin: 0; }
-header { background: #182226; color: #fffefa; font-weight: 750; font-size: 22px; }
+header { background: #0b1220; color: #ffffff; font-weight: 750; font-size: 22px; }
 header div, main { width: min(100%, 925px); margin: auto; padding: 16px clamp(14px, 3vw, 30px); }
 main { padding-top: 28px; }
 h1 { margin: 5px 0 18px; font-size: clamp(23px, 4vw, 42px); text-wrap: balance; overflow-wrap: anywhere; }
-#viewer-category { color: #694424; font-size: 13px; font-weight: 680; margin: 0; }
-#viewer-court { display: block; width: 100%; aspect-ratio: 750 / 460; border: 1px solid #604734; border-radius: 8px; }
+#viewer-category { color: #153f91; font-size: 13px; font-weight: 680; margin: 0; }
+#viewer-court { display: block; width: 100%; aspect-ratio: 750 / 460; border: 1px solid #adc1e0; border-radius: 8px; }
 #viewer-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 13px; font-size: 13px; }
 #viewer-step { min-width: 92px; text-align: center; font-variant-numeric: tabular-nums; }
-button { border-radius: 8px; min-height: 42px; min-width: 42px; border: 1px solid #ddd5ca; background: #fffefa; color: #20292c; padding: 7px 10px; cursor: pointer; font: inherit; font-weight: 680; }
+button { border-radius: 8px; min-height: 42px; min-width: 42px; border: 1px solid #dbe3ef; background: #ffffff; color: #121b2c; padding: 7px 10px; cursor: pointer; font: inherit; font-weight: 680; }
 button:disabled { opacity: .4; cursor: default; }
-button:focus-visible { outline: 2px solid #a75428; outline-offset: 3px; }
-#viewer-play { background: #f2a567; }
-#viewer-status { color: #5c6667; }
+button:focus-visible { outline: 2px solid #2466dd; outline-offset: 3px; }
+#viewer-play { background: #1557ce; color: #ffffff; border-color: #1557ce; }
+#viewer-status { color: #536177; }
+header div { display: flex; align-items: center; gap: 9px; }
+header img { border-radius: 50%; }
