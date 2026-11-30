@@ -22,10 +22,10 @@
         <span>Courtline<small>САГСАН БӨМБӨГ</small></span>
       </a>
       <nav aria-label="Үндсэн цэс">
-        <a href="#board" data-page="board"><span class="nav-icon" aria-hidden="true">⌗</span> Тактикийн самбар</a>
-        <a href="#roster" data-page="roster"><span class="nav-icon" aria-hidden="true">♙</span> Бүрэлдэхүүн</a>
-        <a href="#rotation" data-page="rotation"><span class="nav-icon" aria-hidden="true">◷</span> Сэлгээний хуваарь</a>
-        <a href="#stats" data-page="stats"><span class="nav-icon" aria-hidden="true">▥</span> Expanse статистик</a>
+        <a href="#board" data-page="board" aria-label="Тактикийн самбар"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-desktop">Тактикийн самбар</span><span class="nav-mobile">Тактик</span></a>
+        <a href="#roster" data-page="roster" aria-label="Бүрэлдэхүүн"><span class="nav-icon" aria-hidden="true">♙</span><span class="nav-desktop">Бүрэлдэхүүн</span><span class="nav-mobile">Баг</span></a>
+        <a href="#rotation" data-page="rotation" aria-label="Сэлгээний хуваарь"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-desktop">Сэлгээний хуваарь</span><span class="nav-mobile">Сэлгээ</span></a>
+        <a href="#stats" data-page="stats" aria-label="Expanse статистик"><span class="nav-icon" aria-hidden="true">▥</span><span class="nav-desktop">Expanse статистик</span><span class="nav-mobile">Статистик</span></a>
       </nav>
       <div class="sidebar-footer"><span class="local-status"></span><span>Энэ төхөөрөмж дээр</span></div>
     </aside>
@@ -34,7 +34,7 @@
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <template id="board-template">
     <header class="page-header">
-      <div><h1>Тактикийн самбар</h1><p>Довтолгоо, хамгаалалтын хувилбараа талбай дээр зур.</p></div>
+      <div><h1>Тактикийн самбар</h1></div>
       <button class="primary" data-action="new-play"><span aria-hidden="true">＋</span> Шинэ хувилбар</button>
     </header>
     <div class="board-layout">

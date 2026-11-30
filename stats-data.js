@@ -109,12 +109,10 @@ globalThis.CourtlineStatsData = (() => {
   }));
 
   const rosterDefinition = [
-    ['expanse-bilegt', 1, 'Bilegt', '', 1],
     ['expanse-2', 9, 'Tugsuu', 'PF', 9],
     ['expanse-3', 3, 'Ochko', 'C', 3],
     ['expanse-4', 8, 'Jamka', 'SF', 8],
     ['expanse-5', 6, 'Temka', 'PF', 6],
-    ['expanse-togoo', 2, 'Togoo', '', 2],
     ['expanse-7', 0, 'Uko', 'SF', 0],
     ['expanse-8', 5, 'Jack', 'SF', 5],
     ['expanse-9', 17, 'Bat-Enkh', 'PG', 13],
@@ -130,13 +128,14 @@ globalThis.CourtlineStatsData = (() => {
   const defaultReports = new Map(rosterDefinition.map(([id, , , , reportId]) => [id, reportId]));
   const openingNumbers = [[4, 24, 0, 6, 3], [17, 22, 8, 9, 10]];
   const reportsByPlayer = Map.groupBy(games.flatMap(game => game.players), row => row.id);
-  const reportPlayers = [...reportsByPlayer].map(([id, rows]) => ({
+  const reportPlayers = [...reportsByPlayer].filter(([id]) => id !== 1 && id !== 2).map(([id, rows]) => ({
     id, name: rows[0].name, numbers: [...new Set(rows.map(row => row.number))].sort((a,b) => a-b),
   })).sort((a,b) => a.name.localeCompare(b.name, 'mn'));
 
   function reportIdFor(player) {
     if (!player) return null;
-    return Object.hasOwn(player, 'reportId') ? player.reportId : defaultReports.get(player.id) ?? null;
+    const id = Object.hasOwn(player, 'reportId') ? player.reportId : defaultReports.get(player.id);
+    return id === 1 || id === 2 ? null : id ?? null;
   }
 
   return { games, roster, openingNumbers, reportIdFor, reportsByPlayer, reportPlayers };

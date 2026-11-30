@@ -40,7 +40,7 @@ function initialState() {
   const settings = { ...league, shiftLength: 2 };
   const openingLineups = defaultOpening(roster);
   const segments = makeLeagueRotation(roster, settings.shiftLength, openingLineups);
-  return { roster, plays, activePlay: plays[0].id, settings, openingLineups, segments, rosterVersion: 2 };
+  return { roster, plays, activePlay: plays[0].id, settings, openingLineups, segments, rosterVersion: 3 };
 }
 
 function migrateRoster(saved) {
@@ -49,13 +49,26 @@ function migrateRoster(saved) {
   const settings = { ...league, shiftLength };
   const openingLineups = defaultOpening(roster);
   const segments = makeLeagueRotation(roster, shiftLength, openingLineups);
-  return { ...saved, roster, settings, openingLineups, segments, rosterVersion: 2 };
+  return { ...saved, roster, settings, openingLineups, segments, rosterVersion: 3 };
+}
+
+function removeFormerPlayers(saved) {
+  const removed = new Set(['expanse-bilegt', 'expanse-togoo']);
+  const roster = saved.roster.filter(player => !removed.has(player.id));
+  const openingLineups = saved.openingLineups.map(lineup => lineup.map(id => removed.has(id) ? '' : id));
+  let segments = saved.segments;
+  if (segments.some(segment => segment.lineup.some(id => removed.has(id)))) {
+    segments = openingLineupsValid(roster, openingLineups)
+      ? makeLeagueRotation(roster, saved.settings.shiftLength, openingLineups) : [];
+  }
+  return { ...saved, roster, openingLineups, segments, rosterVersion: 3 };
 }
 
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (saved?.rosterVersion === 2) return saved;
+    if (saved?.rosterVersion === 3) return saved;
+    if (saved?.rosterVersion === 2) return removeFormerPlayers(saved);
     if (saved) return migrateRoster(saved);
   } catch { /* Start with the Expanse roster if storage is unavailable. */ }
   return initialState();
@@ -472,7 +485,7 @@ function renderRoster() {
   const opening = new Set(state.openingLineups.flat());
   const bench = state.roster.filter(player => !opening.has(player.id));
   main.innerHTML = `
-    <header class="page-header"><div><h1>Expanse бүрэлдэхүүн</h1><p>${state.roster.length} тоглогч · Байрлалаа сонгож, гарааны тавтаа бүрдүүл.</p></div>
+    <header class="page-header"><div><h1>Бүрэлдэхүүн</h1><p>${state.roster.length} тоглогч</p></div>
     <div class="header-actions"><button class="secondary" data-action="import-players">Олноор нэмэх</button>
     <button class="primary" data-action="add-player">＋ Тоглогч нэмэх</button></div></header>
     <div class="roster-layout">
@@ -609,13 +622,12 @@ function renderRotation() {
   const maximum = Math.max(1, ...minutes);
   const spread = minutes.length ? Math.max(...minutes) - Math.min(...minutes) : 0;
   main.innerHTML = `
-    <header class="page-header"><div><h1>Сэлгээний хуваарь</h1><p>Тоглолтын бүрэлдэхүүн, солилцоо, тоглогч бүрийн минутыг төлөвлө.</p></div>
+    <header class="page-header"><div><h1>Сэлгээний хуваарь</h1><p>4 үе × 8 мин</p></div>
     <button class="secondary" data-action="export-rotation"${hasRotation ? '' : ' disabled'}>CSV татах</button></header>
 
     ${openingEditor()}
     <section class="card rotation-settings league-settings">
-      <form id="rotation-form"><p><strong>Space D League · 4 үе × 8 минут</strong><small>3–4-р үед бүх тоглогч сэлгээгээр орж болно.</small></p>
-      <label>3–4-р үеийн сэлгээний интервал (мин)<input name="shiftLength" type="number" min="1" max="8" step="1" required value="${shiftLength}"></label>
+      <form id="rotation-form"><label>3–4-р үеийн сэлгээ (мин)<input name="shiftLength" type="number" min="1" max="8" step="1" required value="${shiftLength}"></label>
       <button class="primary" type="submit">Хуваарь үүсгэх</button></form>
       <p class="form-error" id="rotation-error" role="alert"></p>
     </section>
