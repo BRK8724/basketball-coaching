@@ -587,5 +587,12 @@ textarea { resize: vertical; }
 @media (max-width: 360px) {
   .sidebar nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-.progress-next { display: flex; align-items: center; justify-content: space-between; gap: 3px; margin-top: 7px; color: var(--accent-ink); font-size: 12px; font-weight: 650; }
-.progress-next button { flex: 0 0 auto; }
+.progress-next { margin-top: 7px; color: var(--accent-ink); font-size: 12px; font-weight: 650; }
+
+.progress-method a { color: var(--accent-ink); text-decoration: underline; }
+.progress-stage { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.progress-task-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 0 12px 12px; }
+.progress-task-actions .quiet { min-height: 39px; }
+.progress-action-error:not(:empty) { margin: 0 12px 12px; }
+.progress-measure-settings > summary { padding: 5px 0; color: var(--accent-ink); cursor: pointer; font-size: 12px; font-weight: 680; }
+.progress-measure-settings[open] > .form-grid { margin-top: 6px; }
