@@ -9,7 +9,7 @@ const storageKey = 'courtline-v1';
 const uid = () => crypto.randomUUID();
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const currentPage = () => ['board', 'roster', 'rotation', 'stats', 'practice'].find(name => location.hash === '#' + name) || 'board';
+const currentPage = () => ['board', 'roster', 'rotation', 'stats', 'practice', 'progress'].find(name => location.hash === '#' + name) || 'board';
 const point = (x, y) => ({ x, y });
 
 function defaultOpening(roster) {
@@ -818,6 +818,7 @@ function renderPage() {
   stopPlayback();
   resetDrawing();
   resizeObserver?.disconnect();
+  CourtlineProgress.leave();
   const page = currentPage();
   document.querySelectorAll('nav a').forEach(link => {
     if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
@@ -829,6 +830,7 @@ function renderPage() {
   if (page === 'rotation') renderRotation();
   if (page === 'stats') CourtlineStats.render(main, state.roster, escape, openingEditor);
   if (page === 'practice') CourtlinePractice.render(main, { roster: state.roster, openDialog, confirmAction, escape, uid });
+  if (page === 'progress') CourtlineProgress.render(main, { roster: state.roster, openDialog, confirmAction, escape, uid });
 }
 
 main.addEventListener('click', event => {
