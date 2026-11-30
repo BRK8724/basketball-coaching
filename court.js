@@ -189,6 +189,7 @@ globalThis.CourtlineCourt = (() => {
     frame.marks.forEach(mark => paintMark(ctx, mark));
     if (draft?.kind) paintMark(ctx, draft);
     const radius = markerRadius(size.width);
+    const markerAspect = (pixelWidth / width) / (pixelHeight / height);
     const visible = frame.players.filter(player => isVisible(frame, player));
     for (const player of visible) {
       const point = draft?.playerId === player.id ? draft.point : player;
@@ -196,13 +197,13 @@ globalThis.CourtlineCourt = (() => {
       const y = point.y * height;
       if (pending?.playerId === player.id && !draft) {
         ctx.beginPath();
-        ctx.arc(x, y, radius + 5, 0, Math.PI * 2);
+        ctx.ellipse(x, y, radius + 5, (radius + 5) * markerAspect, 0, 0, Math.PI * 2);
         ctx.strokeStyle = colors.offense;
         ctx.lineWidth = 3;
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.ellipse(x, y, radius, radius * markerAspect, 0, 0, Math.PI * 2);
       ctx.fillStyle = player.team ? colors.defense : colors.offense;
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
@@ -212,11 +213,15 @@ globalThis.CourtlineCourt = (() => {
       ctx.font = `750 ${Math.round(radius * .91)}px system-ui`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(player.number, x, y + 1);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, markerAspect);
+      ctx.fillText(player.number, 0, 1);
+      ctx.restore();
     }
     if (pending?.point && !draft) {
       ctx.beginPath();
-      ctx.arc(pending.point.x * width, pending.point.y * height, radius + 5, 0, Math.PI * 2);
+      ctx.ellipse(pending.point.x * width, pending.point.y * height, radius + 5, (radius + 5) * markerAspect, 0, 0, Math.PI * 2);
       ctx.strokeStyle = colors.offense;
       ctx.lineWidth = 3;
       ctx.setLineDash([6, 4]);

@@ -7,7 +7,7 @@ const files = new Map([
   ['/expanse-logo.png', ['expanse-logo.png', 'image/png']],
   ['/play-viewer.html', ['play-viewer.html', 'text/html']],
   ['/viewer.css', ['viewer.css', 'text/css']],
-  ...['app', 'court', 'rotation', 'play-share', 'viewer', 'stats-data', 'stats', 'practice', 'progress'].map(name => [`/${name}.js`, [`${name}.js`, 'text/javascript']]),
+  ...['app', 'court', 'rotation', 'play-share', 'viewer', 'stats-data', 'stats', 'practice', 'progress', 'ratings'].map(name => [`/${name}.js`, [`${name}.js`, 'text/javascript']]),
 ]);
 
 const port = Number(process.env.PORT || 4173);

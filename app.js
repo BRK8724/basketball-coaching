@@ -9,7 +9,11 @@ const storageKey = 'courtline-v1';
 const uid = () => crypto.randomUUID();
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const currentPage = () => ['board', 'roster', 'rotation', 'stats', 'practice', 'progress'].find(name => location.hash === '#' + name) || 'board';
+const shell = document.querySelector('.app');
+const menuToggle = document.querySelector('.site-menu-toggle');
+const siteNav = document.querySelector('#site-nav');
+const currentPage = () => ['home', 'board', 'roster', 'rotation', 'stats', 'practice', 'progress', 'ratings']
+  .find(name => location.hash === '#' + name) || 'home';
 const point = (x, y) => ({ x, y });
 
 function defaultOpening(roster) {
@@ -110,7 +114,7 @@ const repaint = () => {
 
 const toolHints = {
   move: 'Тоглогчийг чирэх эсвэл дараад очих газрыг товш.',
-  run: 'Чирэх эсвэл эхлэл, төгсгөлийг товш.',
+  run: 'Cut-ийн эхлэл, төгсгөлийг товш эсвэл замыг чирж зур.',
   pass: 'Чирэх эсвэл хоёр тоглогчийг товш.',
   screen: 'Чирэх эсвэл эхлэл, Screen тавих газрыг товш.',
   erase: 'Арилгах шугамаа товш.',
@@ -154,6 +158,7 @@ function updateBoard() {
   sequence.textContent = playback ? 'Ⅱ Зогсоох' : '▷ Үзэх';
   const canvas = document.querySelector('#court');
   canvas.dataset.tool = tool;
+  canvas.dataset.mode = active.mode;
   document.querySelector('#court-hint').textContent = pending
     ? pending.playerId ? 'Очих газрыг товш.' : 'Төгсгөлийг товш.'
     : toolHints[tool];
@@ -204,6 +209,10 @@ function renderBoard() {
   search.addEventListener('input', () => {
     librarySearch = search.value;
     updatePlayLibrary();
+  });
+  const library = document.querySelector('#board-library');
+  library.addEventListener('toggle', () => {
+    document.querySelector('[data-action="library"]')?.setAttribute('aria-expanded', library.open);
   });
   updateBoard();
   const canvas = document.querySelector('#court');
@@ -384,7 +393,11 @@ function editBoard(target) {
       pending = { playerId: `1-${number}` };
     }
   }
-  if (playId) choosePlay(playId);
+  if (playId) {
+    choosePlay(playId);
+    document.querySelector('#board-library').open = false;
+    window.scrollTo(0, 0);
+  }
   if (step !== undefined) {
     frameIndex = Number(step);
     clearHistory();
@@ -413,6 +426,29 @@ function editBoard(target) {
     return;
   }
   switch (action) {
+    case 'focus-board': {
+      const focused = shell.classList.toggle('board-focus');
+      target.setAttribute('aria-pressed', focused);
+      target.textContent = focused ? 'Хэвийн харагдац' : 'Томруулах';
+      const library = document.querySelector('#board-library');
+      if (focused) {
+        library.open = false;
+        if (document.fullscreenEnabled && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } else if (document.fullscreenElement === document.documentElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      window.scrollTo(0, 0);
+      break;
+    }
+    case 'library': {
+      const library = document.querySelector('#board-library');
+      library.open = !library.open;
+      target.setAttribute('aria-expanded', library.open);
+      if (library.open) library.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     case 'new-play': {
       const id = uid();
       state.plays.push({ id, name: '', category: libraryCategory || 'uncategorized', mode: 'half', frames: [freshFrame()] });
@@ -471,7 +507,7 @@ function editBoard(target) {
       beginPlayback();
       break;
   }
-  if ((action && !['play-sequence', 'cancel-drawing'].includes(action)) || mode || playId || opponent !== undefined) save();
+  if ((action && !['play-sequence', 'cancel-drawing', 'focus-board'].includes(action)) || mode || playId || opponent !== undefined) save();
   updateBoard();
   if (action === 'new-play') document.querySelector('#play-name').focus();
   if (step !== undefined || action === 'add-step') document.querySelector(`[data-step="${frameIndex}"]`).focus({ preventScroll: true });
@@ -820,18 +856,55 @@ function renderPage() {
   resizeObserver?.disconnect();
   CourtlineProgress.leave();
   const page = currentPage();
-  document.querySelectorAll('nav a').forEach(link => {
+  if (shell.classList.contains('board-focus') && document.fullscreenElement === document.documentElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+  shell.dataset.page = page;
+  shell.classList.remove('board-focus');
+  setMenu(false);
+  siteNav.querySelectorAll('a').forEach(link => {
     if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
   main.replaceChildren();
+  if (page === 'home') main.append(document.querySelector('#home-template').content.cloneNode(true));
   if (page === 'board') renderBoard();
   if (page === 'roster') renderRoster();
   if (page === 'rotation') renderRotation();
   if (page === 'stats') CourtlineStats.render(main, state.roster, escape, openingEditor);
   if (page === 'practice') CourtlinePractice.render(main, { roster: state.roster, openDialog, confirmAction, escape, uid });
   if (page === 'progress') CourtlineProgress.render(main, { roster: state.roster, openDialog, confirmAction, escape, uid });
+  if (page === 'ratings') CourtlineRatings.render(main, { roster: state.roster, escape });
 }
+
+function setMenu(open) {
+  shell.classList.toggle('nav-open', open);
+  menuToggle.setAttribute('aria-expanded', open);
+}
+
+menuToggle.onclick = () => setMenu(!shell.classList.contains('nav-open'));
+siteNav.addEventListener('click', event => {
+  if (event.target.closest('a')) setMenu(false);
+});
+document.addEventListener('click', event => {
+  if (shell.classList.contains('nav-open') && !event.target.closest('.sidebar')) setMenu(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && shell.classList.contains('nav-open')) {
+    setMenu(false);
+    menuToggle.focus();
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement || !shell.classList.contains('board-focus')) return;
+  shell.classList.remove('board-focus');
+  const button = main.querySelector('[data-action="focus-board"]');
+  if (button) {
+    button.setAttribute('aria-pressed', 'false');
+    button.textContent = 'Томруулах';
+  }
+});
 
 main.addEventListener('click', event => {
   const button = event.target.closest('button');
@@ -856,7 +929,7 @@ main.addEventListener('keydown', event => {
   if (currentPage() !== 'board' || event.target.closest('input, textarea, select, [contenteditable]')) return;
   const key = event.key.toLowerCase();
   const modified = event.metaKey || event.ctrlKey;
-  const action = key === 'escape' ? 'cancel-drawing'
+  const action = key === 'escape' ? (pending ? 'cancel-drawing' : shell.classList.contains('board-focus') ? 'focus-board' : '')
     : modified && (key === 'y' || (key === 'z' && event.shiftKey)) ? 'redo'
     : modified && key === 'z' ? 'undo' : '';
   const button = action && main.querySelector(`[data-action="${action}"]`);
@@ -907,7 +980,11 @@ main.addEventListener('change', event => {
   }
 });
 
-window.addEventListener('hashchange', renderPage);
+window.addEventListener('hashchange', () => {
+  renderPage();
+  main.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+});
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden || !playback) return;
   stopPlayback();

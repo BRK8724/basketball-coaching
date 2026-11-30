@@ -14,32 +14,53 @@
   <script defer src="./stats.js"></script>
   <script defer src="./practice.js"></script>
   <script defer src="./progress.js"></script>
+  <script defer src="./ratings.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
   <div class="app">
     <aside class="sidebar">
-      <a class="brand" href="#board" aria-label="Expanse · Тактикийн самбар">
-        <img class="brand-mark" src="./expanse-logo.png" alt="" width="44" height="44">
-        <span>Expanse<small>САГСАН БӨМБӨГ</small></span>
-      </a>
-      <nav aria-label="Үндсэн цэс">
-        <a href="#board" data-page="board" aria-label="Тактикийн самбар"><span class="nav-icon" aria-hidden="true">⌗</span><span class="nav-desktop">Тактикийн самбар</span><span class="nav-mobile">Тактик</span></a>
-        <a href="#roster" data-page="roster" aria-label="Бүрэлдэхүүн"><span class="nav-icon" aria-hidden="true">♙</span><span class="nav-desktop">Бүрэлдэхүүн</span><span class="nav-mobile">Баг</span></a>
-        <a href="#rotation" data-page="rotation" aria-label="Сэлгээний хуваарь"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-desktop">Сэлгээний хуваарь</span><span class="nav-mobile">Сэлгээ</span></a>
-        <a href="#stats" data-page="stats" aria-label="Expanse статистик"><span class="nav-icon" aria-hidden="true">▥</span><span class="nav-desktop">Expanse статистик</span><span class="nav-mobile">Статистик</span></a>
-        <a href="#practice" data-page="practice" aria-label="Бэлтгэлийн хуваарь"><span class="nav-icon" aria-hidden="true">□</span><span class="nav-desktop">Бэлтгэлийн хуваарь</span><span class="nav-mobile">Бэлтгэл</span></a>
-        <a href="#progress" data-page="progress" aria-label="Тоглогчдын ахиц"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-desktop">Тоглогчдын ахиц</span><span class="nav-mobile">Ахиц</span></a>
+      <div class="site-header">
+        <a class="brand" href="#home" aria-label="Expanse · Нүүр">
+          <img class="brand-mark" src="./expanse-logo.png" alt="" width="44" height="44">
+          <span>Expanse</span>
+        </a>
+        <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Цэс</button>
+      </div>
+      <nav id="site-nav" aria-label="Үндсэн цэс">
+        <a href="#home" data-page="home">Нүүр</a>
+        <a href="#board" data-page="board">Тактикийн самбар</a>
+        <a href="#rotation" data-page="rotation">Сэлгээ</a>
+        <a href="#practice" data-page="practice">Бэлтгэл</a>
+        <a href="#roster" data-page="roster">Бүрэлдэхүүн</a>
+        <a href="#stats" data-page="stats">Статистик</a>
+        <a href="#progress" data-page="progress">Ахиц</a>
+        <a href="#ratings" data-page="ratings">Оноо</a>
       </nav>
-      <div class="sidebar-footer"><span class="local-status"></span><span>Энэ төхөөрөмж дээр</span></div>
     </aside>
-    <main id="main" class="main"></main>
+    <main id="main" class="main" tabindex="-1"></main>
   </div>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <template id="home-template">
+    <header class="page-header"><div><h1>Expanse</h1><p>Багийн бэлтгэл, тоглолт, ахиц.</p></div></header>
+    <div class="home-grid">
+      <a class="card home-board" href="#board"><strong>Тактикийн самбар</strong><span>Талбай дээр тактик зурж, үе шаттай хадгална.</span></a>
+      <a class="card" href="#rotation"><strong>Сэлгээ</strong><span>Тавт, минут, сэлгээг төлөвлөнө.</span></a>
+      <a class="card" href="#practice"><strong>Бэлтгэл</strong><span>Хуваарь гаргаж, ирц бүртгэнэ.</span></a>
+      <a class="card" href="#roster"><strong>Бүрэлдэхүүн</strong><span>Тоглогч, дугаар, байрлалаа засна.</span></a>
+      <a class="card" href="#stats"><strong>Статистик</strong><span>Тоглолтын дүн, тавтын EFF-ийг харьцуулна.</span></a>
+      <a class="card" href="#progress"><strong>Ахиц</strong><span>Даалгавар өгч, хэмжилт хөтөлнө.</span></a>
+      <a class="card" href="#ratings"><strong>Оноо</strong><span>Тоглогчдыг бэлтгэл, тоглолтоор үнэлнэ.</span></a>
+    </div>
+  </template>
   <template id="board-template">
     <header class="page-header">
       <div><h1>Тактикийн самбар</h1></div>
-      <button class="primary" data-action="new-play"><span aria-hidden="true">＋</span> Шинэ хувилбар</button>
+      <div class="header-actions board-header-actions">
+        <button class="secondary" data-action="library" aria-controls="board-library" aria-expanded="false">Тактикийн сан</button>
+        <button class="secondary" data-action="focus-board" aria-pressed="false">Томруулах</button>
+        <button class="primary" data-action="new-play">＋ Шинэ</button>
+      </div>
     </header>
     <div class="board-layout">
       <section class="card editor" aria-label="Тактик зурах">
@@ -54,11 +75,11 @@
           <select id="play-category"></select>
         </div>
         <div class="toolbar" role="group" aria-label="Зургийн хэрэгслүүд">
-          <button class="tool" data-tool="move"><span aria-hidden="true">✥</span> Зөөх</button>
-          <button class="tool" data-tool="run"><span aria-hidden="true">↗</span> Гүйлт</button>
-          <button class="tool" data-tool="pass" aria-label="Дамжуулалт"><span aria-hidden="true">⇢</span> Пасс</button>
-          <button class="tool" data-tool="screen" aria-label="Screen (заслон)"><span aria-hidden="true">⊣</span> Screen</button>
-          <button class="tool" data-tool="erase"><span aria-hidden="true">⌫</span> Арилгах</button>
+          <button class="tool" data-tool="move" aria-label="Move · Тоглогч зөөх"><span aria-hidden="true">✥</span> Move</button>
+          <button class="tool" data-tool="run" aria-label="Cut · Гүйлтийн зам"><span aria-hidden="true">↗</span> Cut</button>
+          <button class="tool" data-tool="pass" aria-label="Pass · Дамжуулалт"><span aria-hidden="true">⇢</span> Pass</button>
+          <button class="tool" data-tool="screen" aria-label="Screen · Заслон"><span aria-hidden="true">⊣</span> Screen</button>
+          <button class="tool" data-tool="erase" aria-label="Erase · Шугам арилгах"><span aria-hidden="true">⌫</span> Erase</button>
           <div class="history-tools">
             <button class="tool" data-action="undo" aria-label="Буцаах" title="Буцаах · Ctrl/⌘ Z"><span aria-hidden="true">↶</span></button>
             <button class="tool" data-action="redo" aria-label="Дахин хийх" title="Дахин хийх · Ctrl/⌘ Shift Z"><span aria-hidden="true">↷</span></button>
@@ -83,9 +104,8 @@
           <button class="secondary play-sequence" data-action="play-sequence">▷ Үзэх</button>
         </div>
       </section>
-      <aside class="board-aside">
-        <section class="card side-card" aria-labelledby="plays-heading">
-          <div class="side-heading"><h2 id="plays-heading">Тактикийн сан</h2><span class="count" id="play-count"></span></div>
+      <details class="card side-card board-library" id="board-library">
+        <summary>Тактикийн сан <span class="count" id="play-count"></span></summary>
           <div class="library-filters">
             <label for="play-search">Хайх<input id="play-search" type="search" placeholder="Тактикийн нэр"></label>
             <label for="library-category">Ангиллаар шүүх<select id="library-category"></select></label>
@@ -96,8 +116,7 @@
             <button class="quiet" data-action="copy-play">Хуулбарлах</button>
             <button class="quiet danger" data-action="delete-play">Устгах</button>
           </div>
-        </section>
-      </aside>
+      </details>
     </div>
   </template>
 </body>

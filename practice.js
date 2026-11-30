@@ -360,5 +360,5 @@ globalThis.CourtlinePractice = (() => {
     };
   }
 
-  return { render };
+  return { render, list: getEntries };
 })();
