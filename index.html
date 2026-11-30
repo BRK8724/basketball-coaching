@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172126">
+  <title>Courtline — Сагсан бөмбөгийн дасгалжуулагчийн самбар</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f4a762'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23172126' stroke-width='1.6'/%3E%3Cpath d='M6 16h20M16 6v20' stroke='%23172126' stroke-width='1.6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./court.js"></script>
+  <script defer src="./rotation.js"></script>
+  <script defer src="./play-share.js"></script>
+  <script defer src="./stats-data.js"></script>
+  <script defer src="./stats.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="#board" aria-label="Courtline">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        <span>Courtline<small>САГСАН БӨМБӨГ</small></span>
+      </a>
+      <nav aria-label="Үндсэн цэс">
+        <a href="#board" data-page="board"><span class="nav-icon" aria-hidden="true">⌗</span> Тактикийн самбар</a>
+        <a href="#roster" data-page="roster"><span class="nav-icon" aria-hidden="true">♙</span> Бүрэлдэхүүн</a>
+        <a href="#rotation" data-page="rotation"><span class="nav-icon" aria-hidden="true">◷</span> Сэлгээний хуваарь</a>
+        <a href="#stats" data-page="stats"><span class="nav-icon" aria-hidden="true">▥</span> Expanse статистик</a>
+      </nav>
+      <div class="sidebar-footer"><span class="local-status"></span><span>Энэ төхөөрөмж дээр</span></div>
+    </aside>
+    <main id="main" class="main"></main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <template id="board-template">
+    <header class="page-header">
+      <div><h1>Тактикийн самбар</h1><p>Довтолгоо, хамгаалалтын хувилбараа талбай дээр зур.</p></div>
+      <button class="primary" data-action="new-play"><span aria-hidden="true">＋</span> Шинэ хувилбар</button>
+    </header>
+    <div class="board-layout">
+      <section class="card editor" aria-label="Тактик зурах">
+        <div class="editor-header">
+          <div class="play-heading"><label class="sr-only" for="play-name">Хувилбарын нэр</label><input id="play-name" maxlength="70" placeholder="Хувилбарын нэр"><small id="save-state" role="status"></small></div>
+          <div class="toggle court-toggle" role="group" aria-label="Талбайн хэмжээ">
+            <button data-mode="half" type="button">Хагас</button><button data-mode="full" type="button">Бүтэн</button>
+          </div>
+        </div>
+        <div class="play-category">
+          <label for="play-category">Тактикийн ангилал</label>
+          <select id="play-category"></select>
+        </div>
+        <div class="toolbar" role="group" aria-label="Зургийн хэрэгслүүд">
+          <button class="tool" data-tool="move"><span aria-hidden="true">✥</span> Зөөх</button>
+          <button class="tool" data-tool="run"><span aria-hidden="true">↗</span> Гүйлт</button>
+          <button class="tool" data-tool="pass"><span aria-hidden="true">⇢</span> Дамжуулалт</button>
+          <button class="tool" data-tool="screen"><span aria-hidden="true">⊣</span> Заслон</button>
+          <button class="tool" data-tool="erase"><span aria-hidden="true">⌫</span> Арилгах</button>
+          <button class="tool undo" data-action="undo" aria-label="Үйлдэл буцаах" title="Үйлдэл буцаах"><span aria-hidden="true">↶</span></button>
+        </div>
+        <div class="court-area">
+          <canvas id="court" aria-label="Сагсан бөмбөгийн тактикийн талбай" aria-describedby="court-hint"></canvas>
+        </div>
+        <div class="board-footer">
+          <div class="legend"><span><i class="legend-offense"></i> Довтолгоо</span><span><i class="legend-defense"></i> Хамгаалалт</span></div>
+          <button class="quiet" data-action="defense" aria-pressed="false">Хамгаалагчид</button>
+          <button class="quiet" data-action="clear">Шугам цэвэрлэх</button>
+        </div>
+      </section>
+      <aside class="board-aside">
+        <section class="card side-card" aria-labelledby="plays-heading">
+          <div class="side-heading"><h2 id="plays-heading">Тактикийн сан</h2><span class="count" id="play-count"></span></div>
+          <div class="library-filters">
+            <label for="play-search">Хайх<input id="play-search" type="search" placeholder="Тактикийн нэр"></label>
+            <label for="library-category">Ангиллаар шүүх<select id="library-category"></select></label>
+          </div>
+          <div id="plays" class="plays"></div>
+          <div class="play-actions">
+            <button class="secondary share-trigger" data-action="share-play">Хуваалцах линк</button>
+            <button class="quiet" data-action="copy-play">Хуулбарлах</button>
+            <button class="quiet danger" data-action="delete-play">Устгах</button>
+          </div>
+        </section>
+        <section class="card side-card" aria-labelledby="steps-heading">
+          <div class="side-heading"><h2 id="steps-heading">Тактикийн үе шат</h2><button class="icon-button" data-action="add-step" aria-label="Үе шат нэмэх" title="Үе шат нэмэх">＋</button></div>
+          <div id="steps" class="steps"></div>
+          <button class="secondary play-sequence" data-action="play-sequence">▷ Дарааллаар үзэх</button>
+        </section>
+        <div class="court-tip"><span aria-hidden="true">◎</span><p id="court-hint"></p></div>
+      </aside>
+    </div>
+  </template>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#182226">
+  <title>Courtline — Тактик үзэх</title>
+  <link rel="stylesheet" href="./viewer.css">
+  <script defer src="./court.js"></script>
+  <script defer src="./play-share.js"></script>
+  <script defer src="./viewer.js"></script>
+</head>
+<body>
+  <header><div>Courtline</div></header>
+  <main>
+    <p id="viewer-status" role="status">Тактикийг нээж байна…</p>
+    <section id="viewer" hidden>
+      <p id="viewer-category"></p>
+      <h1 id="viewer-title"></h1>
+      <canvas id="viewer-court" aria-label="Сагсан бөмбөгийн тактикийн талбай"></canvas>
+      <div id="viewer-controls">
+        <button id="viewer-prev" type="button" aria-label="Өмнөх үе шат">←</button>
+        <span id="viewer-step" aria-live="polite"></span>
+        <button id="viewer-next" type="button" aria-label="Дараагийн үе шат">→</button>
+        <button id="viewer-play" type="button">▷ Дарааллаар үзэх</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
